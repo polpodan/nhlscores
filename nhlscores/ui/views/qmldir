@@ -1,0 +1,21 @@
+singleton Theme 1.0 Theme.qml
+CalendarPage 1.0 CalendarPage.qml
+Chip 1.0 Chip.qml
+FranchisePage 1.0 FranchisePage.qml
+GameCard 1.0 GameCard.qml
+GameCenter 1.0 GameCenter.qml
+LeadersPage 1.0 LeadersPage.qml
+PlayerCard 1.0 PlayerCard.qml
+PlayersPage 1.0 PlayersPage.qml
+PlayoffsPage 1.0 PlayoffsPage.qml
+SchedulePage 1.0 SchedulePage.qml
+SectionTitle 1.0 SectionTitle.qml
+SettingsPage 1.0 SettingsPage.qml
+StandingsPage 1.0 StandingsPage.qml
+StatBar 1.0 StatBar.qml
+TabBarNhl 1.0 TabBarNhl.qml
+TeamCalendarPage 1.0 TeamCalendarPage.qml
+TeamLogo 1.0 TeamLogo.qml
+TeamsPage 1.0 TeamsPage.qml
+LeaderRow 1.0 LeaderRow.qml
+StatFilters 1.0 StatFilters.qml

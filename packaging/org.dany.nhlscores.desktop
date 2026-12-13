@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=NHL Scores
+GenericName=NHL Scores
+GenericName[fr]=Résultats de la LNH
+GenericName[es]=Resultados de la NHL
+GenericName[de]=NHL-Ergebnisse
+GenericName[pt]=Placares da NHL
+Comment=Live NHL scores in a bar on the edge of the screen
+Comment[fr]=Résultats de la LNH en direct dans un bandeau au bord de l’écran
+Comment[es]=Resultados de la NHL en vivo en una barra en el borde de la pantalla
+Comment[de]=NHL-Ergebnisse live in einer Leiste am Bildschirmrand
+Comment[pt]=Placares da NHL ao vivo em uma barra na borda da tela
+Exec=nhlscores
+Icon=org.dany.nhlscores
+Terminal=false
+Categories=Utility;
+Keywords=NHL;hockey;scores;LNH;résultats;
+SingleMainWindow=true
+StartupNotify=false
