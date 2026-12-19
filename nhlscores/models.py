@@ -33,7 +33,7 @@ ROLE_NAMES = (
     "homeCode", "homeName", "homeLogo", "homeScore", "homeSog", "homeRecord",
     "gameState", "statusText", "periodText", "startTime", "venue", "gameUrl", "live",
     "localTime", "homeTime", "localDate", "homeDate", "gameType", "seriesText",
-    "situationText", "intermission", "lastScorer", "favorite",
+    "situationText", "intermission", "intermissionEnd", "lastScorer", "favorite",
 )
 
 
@@ -168,6 +168,17 @@ def _last_scorer(raw: dict[str, Any]) -> str:
     return name
 
 
+def intermission_end(clock: dict[str, Any]) -> float:
+    """Wall-clock time (ms since epoch) when the intermission ends, 0 if unknown."""
+    try:
+        seconds = int(clock.get("secondsRemaining") or 0)
+    except (TypeError, ValueError):
+        seconds = 0
+    if seconds <= 0:
+        return 0.0
+    return datetime.now(timezone.utc).timestamp() * 1000 + seconds * 1000
+
+
 def normalize_game(raw: dict[str, Any]) -> dict[str, Any]:
     away = raw.get("awayTeam") or {}
     home = raw.get("homeTeam") or {}
@@ -189,7 +200,8 @@ def normalize_game(raw: dict[str, Any]) -> dict[str, Any]:
         else:
             period_text = tr("%1 pér.", label) if label and period_type == "REG" else label
         remaining = clock.get("timeRemaining")
-        if remaining and period_type != "SO":
+        # The intermission countdown is shown by the views from intermissionEnd.
+        if remaining and period_type != "SO" and not intermission:
             period_text = (period_text + " · " if period_text else "") + str(remaining)
     elif state in FINAL_STATES:
         last_type = str((raw.get("gameOutcome") or {}).get("lastPeriodType") or period_type).upper()
@@ -255,5 +267,6 @@ def normalize_game(raw: dict[str, Any]) -> dict[str, Any]:
         "seriesText": _series_text(raw),
         "situationText": _situation_text(raw) if live else "",
         "intermission": intermission,
+        "intermissionEnd": intermission_end(clock) if intermission else 0.0,
         "lastScorer": _last_scorer(raw),
     }

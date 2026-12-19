@@ -37,7 +37,8 @@ from . import i18n
 from .cache import JsonCache
 from .i18n import current as current_language, tr
 from .logos import LogoStore
-from .models import FINAL_STATES, LIVE_STATES, GameListModel, normalize_game, period_label, period_title
+from .models import (FINAL_STATES, LIVE_STATES, GameListModel, intermission_end, normalize_game, period_label,
+                     period_title)
 
 
 # The window is a score bar stuck to one screen edge: horizontal on the top
@@ -48,6 +49,49 @@ RIBBON_LENGTH_RANGE = (30, 100)      # percent of the screen edge
 RIBBON_THICKNESS_RANGE = (24, 144)   # pixels
 RIBBON_GAME_WIDTH_RANGE = (80, 320)  # pixels per game, horizontal bar
 RIBBON_GAME_HEIGHT_RANGE = (40, 200) # pixels per game, vertical bar
+
+FRANCHISE_IDS = {"MTL": 1, "TOR": 5, "BOS": 6, "NYR": 10, "CHI": 11, "DET": 12, "LAK": 14, "DAL": 15, "PHI": 16,
+                 "PIT": 17, "STL": 18, "BUF": 19, "VAN": 20, "CGY": 21, "NYI": 22, "NJD": 23, "WSH": 24, "EDM": 25,
+                 "CAR": 26, "COL": 27, "ARI": 28, "SJS": 29, "OTT": 30, "TBL": 31, "ANA": 32, "FLA": 33, "NSH": 34,
+                 "WPG": 35, "CBJ": 36, "MIN": 37, "VGK": 38, "SEA": 39, "UTA": 40}
+
+
+def _number(value: Any, default: float = 0) -> float:
+    try:
+        return float(value) if value is not None else default
+    except (TypeError, ValueError):
+        return default
+
+
+def skater_stats_row(stats: dict[str, Any], realtime: dict[str, Any]) -> dict[str, Any]:
+    """Season statistics of a skater, from club-stats plus the realtime report."""
+    return {
+        "games": stats.get("gamesPlayed", 0), "goals": stats.get("goals", 0),
+        "assists": stats.get("assists", 0), "points": stats.get("points", 0),
+        "plusMinus": stats.get("plusMinus", 0), "pim": stats.get("penaltyMinutes", 0),
+        "ppGoals": stats.get("powerPlayGoals", 0), "shGoals": stats.get("shorthandedGoals", 0),
+        "gwGoals": stats.get("gameWinningGoals", 0), "shots": stats.get("shots", 0),
+        "shootingPct": _number(stats.get("shootingPctg")),
+        "toi": _number(stats.get("avgTimeOnIcePerGame")),
+        "faceoffPct": _number(stats.get("faceoffWinPctg")),
+        # Not in club-stats; None until the realtime report arrives.
+        "hits": realtime.get("hits"), "blocks": realtime.get("blockedShots"),
+        "giveaways": realtime.get("giveaways"), "takeaways": realtime.get("takeaways"),
+    }
+
+
+def goalie_stats_row(stats: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "games": stats.get("gamesPlayed", 0), "starts": stats.get("gamesStarted", 0),
+        "wins": stats.get("wins", 0), "losses": stats.get("losses", 0),
+        "otLosses": stats.get("overtimeLosses", 0),
+        "gaa": _number(stats.get("goalsAgainstAverage")),
+        "savePct": _number(stats.get("savePercentage", stats.get("savePctg"))),
+        "shutouts": stats.get("shutouts", 0), "shotsAgainst": stats.get("shotsAgainst", 0),
+        "saves": stats.get("saves", 0), "goalsAgainst": stats.get("goalsAgainst", 0),
+        "toi": _number(stats.get("timeOnIce")),
+    }
+
 
 class NhlEngine(QObject):
     """Fetch daily NHL scoreboards, keep an offline cache and publish game rows."""
@@ -99,6 +143,10 @@ class NhlEngine(QObject):
         self._leaders_error = ""
         self._team_rosters: dict[str, dict[str, list[dict[str, Any]]]] = {}
         self._team_player_stats: dict[str, dict[int, dict[str, Any]]] = {}
+        # Hits, blocked shots… by (team, season, game type), then player id.
+        self._team_realtime: dict[tuple[str, str, int], dict[int, dict[str, Any]]] = {}
+        self._team_current_season: dict[str, tuple[str, int]] = {}
+        self._team_season_data: tuple[Any, Any, bool] | None = None
         self._team_stats_generation = 0
         self._detail: dict[str, Any] = {}
         self._player_detail: dict[str, Any] = {}
@@ -1277,8 +1325,7 @@ class NhlEngine(QObject):
 
     @Slot(str, str, bool, int, int, bool, str)
     def loadFranchiseLeaders(self, team: str, category: str = "points", goalies: bool = False, season_type: int = 2, limit: int = 10, active_only: bool = False, position: str = "all") -> None:  # noqa: N802
-        franchise_ids = {"MTL":1,"TOR":5,"BOS":6,"NYR":10,"CHI":11,"DET":12,"LAK":14,"DAL":15,"PHI":16,"PIT":17,"STL":18,"BUF":19,"VAN":20,"CGY":21,"NYI":22,"NJD":23,"WSH":24,"EDM":25,"CAR":26,"COL":27,"ARI":28,"SJS":29,"OTT":30,"TBL":31,"ANA":32,"FLA":33,"NSH":34,"WPG":35,"CBJ":36,"MIN":37,"VGK":38,"SEA":39,"UTA":40}
-        fid = franchise_ids.get(team.upper())
+        fid = FRANCHISE_IDS.get(team.upper())
         if not fid:
             self._set_view("franchiseLeaders", [])
             return
@@ -1344,29 +1391,39 @@ class NhlEngine(QObject):
                 if start_year < transition_year:
                     historic = old_code
         self._views["teamSeasonCode"] = historic
+        key = (code, season, season_type)
+        self._team_season_data = None
+
+        def stats_result(data, error, stale):
+            if generation != self._team_stats_generation:
+                return
+            self._team_season_data = (data, error, stale)
+            self._team_historical_stats_result(key, generation)
+
         self._request_json(
             f"{self.API_BASE}/club-stats/{historic}/{season}/{season_type}",
-            f"team-stats:{historic}:{season}:{season_type}", 86400,
-            lambda data, error, stale: self._team_historical_stats_result(data, error, stale, generation),
+            f"team-stats:{historic}:{season}:{season_type}", 86400, stats_result,
         )
+        self._request_team_realtime(code, season, season_type,
+                                    lambda: self._team_historical_stats_result(key, generation))
 
-    def _team_historical_stats_result(self, data, error, stale, generation: int) -> None:
-        if generation != self._team_stats_generation:
+    def _team_historical_stats_result(self, key: tuple[str, str, int], generation: int) -> None:
+        if generation != self._team_stats_generation or not self._team_season_data:
             return
+        data, error, stale = self._team_season_data
+        realtime = self._team_realtime.get(key, {})
         skaters, goalies = [], []
         if data:
             for row in data.get("skaters", []):
                 first, last = self._name(row.get("firstName")), self._name(row.get("lastName"))
-                skaters.append({"id": int(row.get("playerId") or 0), "name": f"{first} {last}".strip(),
-                                "position": row.get("positionCode", "?"), "games": row.get("gamesPlayed", 0),
-                                "goals": row.get("goals", 0), "assists": row.get("assists", 0),
-                                "points": row.get("points", 0), "plusMinus": row.get("plusMinus", 0)})
+                player_id = int(row.get("playerId") or 0)
+                skaters.append({"id": player_id, "name": f"{first} {last}".strip(),
+                                "position": row.get("positionCode", "?"), "headshot": row.get("headshot", ""),
+                                **skater_stats_row(row, realtime.get(player_id, {}))})
             for row in data.get("goalies", []):
                 first, last = self._name(row.get("firstName")), self._name(row.get("lastName"))
                 goalies.append({"id": int(row.get("playerId") or 0), "name": f"{first} {last}".strip(),
-                                "games": row.get("gamesPlayed", 0), "wins": row.get("wins", 0),
-                                "losses": row.get("losses", 0), "gaa": row.get("goalsAgainstAverage", 0),
-                                "savePct": row.get("savePercentage", row.get("savePctg", 0))})
+                                "headshot": row.get("headshot", ""), **goalie_stats_row(row)})
         skaters.sort(key=lambda p: (-p["points"], -p["goals"], p["name"]))
         goalies.sort(key=lambda p: (-p["wins"], p["name"]))
         self._set_view("teamSeasonSkaters", skaters)
@@ -1408,11 +1465,46 @@ class NhlEngine(QObject):
                     continue
                 if player_id:
                     self._team_player_stats[code][player_id] = row
+        season, game_type = str((data or {}).get("season") or ""), int((data or {}).get("gameType") or 2)
+        if season:
+            self._team_current_season[code] = (season, game_type)
+            self._request_team_realtime(code, season, game_type, lambda: (
+                code == self._selected_team and self._publish_team_players(code)))
         self._publish_team_players(code)
+
+    def _request_team_realtime(self, code: str, season: str, game_type: int, done) -> None:
+        """Hits, blocked shots, giveaways and takeaways, missing from club-stats."""
+        franchise = FRANCHISE_IDS.get(code)
+        if not franchise or not season:
+            return
+        # The stats API only accepts this exact shape: a season range and a
+        # sort ending on playerId.
+        sort = json.dumps([{"property": "hits", "direction": "DESC"}, {"property": "playerId", "direction": "ASC"}],
+                          separators=(",", ":"))
+        cayenne = f"franchiseId={franchise} and gameTypeId={game_type} and seasonId<={season} and seasonId>={season}"
+        url = (f"https://api.nhle.com/stats/rest/en/skater/realtime?isAggregate=false&isGame=false"
+               f"&sort={quote(sort)}&start=0&limit=100&cayenneExp={quote(cayenne)}")
+
+        def result(data, error, stale):
+            rows = {}
+            for row in (data or {}).get("data") or []:
+                try:
+                    player_id = int(row.get("playerId") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if player_id:
+                    rows[player_id] = row
+            if rows or not error:
+                self._team_realtime[(code, season, game_type)] = rows
+                done()
+
+        self._request_json(url, f"team-realtime:{code}:{season}:{game_type}", 3600, result)
 
     def _publish_team_players(self, code: str) -> None:
         roster = self._team_rosters.get(code, {"skaters": [], "goalies": []})
         stats_by_id = self._team_player_stats.get(code, {})
+        season = self._team_current_season.get(code)
+        realtime = self._team_realtime.get((code, *season), {}) if season else {}
 
         def identity(player):
             try:
@@ -1430,10 +1522,8 @@ class NhlEngine(QObject):
             skaters.append({
                 "id": player_id, "name": name,
                 "position": player.get("positionCode", ""),
-                "games": stats.get("gamesPlayed", 0), "goals": stats.get("goals", 0),
-                "assists": stats.get("assists", 0), "points": stats.get("points", 0),
-                "plusMinus": stats.get("plusMinus", 0), "pim": stats.get("penaltyMinutes", 0),
                 "number": player.get("sweaterNumber", ""), "headshot": player.get("headshot", ""),
+                **skater_stats_row(stats, realtime.get(player_id, {})),
             })
         skaters.sort(key=lambda p: (-int(p["points"] or 0), -int(p["goals"] or 0), p["name"]))
 
@@ -1443,12 +1533,8 @@ class NhlEngine(QObject):
             stats = stats_by_id.get(player_id, {})
             goalies.append({
                 "id": player_id, "name": name,
-                "games": stats.get("gamesPlayed", 0), "wins": stats.get("wins", 0),
-                "gaa": stats.get("goalsAgainstAverage", 0),
-                "savePct": stats.get("savePercentage", stats.get("savePctg", 0)),
-                "losses": stats.get("losses", 0), "otLosses": stats.get("overtimeLosses", 0),
-                "shutouts": stats.get("shutouts", 0), "number": player.get("sweaterNumber", ""),
-                "headshot": player.get("headshot", ""),
+                "number": player.get("sweaterNumber", ""), "headshot": player.get("headshot", ""),
+                **goalie_stats_row(stats),
             })
         goalies.sort(key=lambda p: (-int(p["games"] or 0), p["name"]))
 
@@ -1572,7 +1658,9 @@ class NhlEngine(QObject):
                 } for row in raw_comparison if isinstance(row, dict)]
 
             leaders_by_side = {"away": [], "home": []}
-            raw_leaders = ((matchup.get("skaterComparison") or {}).get("leaders") or [])
+            skater_comparison = matchup.get("skaterComparison") or {}
+            leaders_context = str(skater_comparison.get("contextLabel") or "")
+            raw_leaders = skater_comparison.get("leaders") or []
             for row in raw_leaders:
                 if not isinstance(row, dict):
                     continue
@@ -1647,6 +1735,7 @@ class NhlEngine(QObject):
                 "lastPeriodType": str((data.get("gameOutcome") or {}).get("lastPeriodType") or ""),
                 "clock": clock.get("timeRemaining", ""),
                 "intermission": bool(clock.get("inIntermission")),
+                "intermissionEnd": intermission_end(clock) if clock.get("inIntermission") else 0.0,
                 "penaltyBoxAway": penalty_box.get("away", []), "penaltyBoxHome": penalty_box.get("home", []),
                 "events": events, "penalties": penalties, "stars": stars,
                 "seasonSeries": [normalize_game(g) for g in matchup.get("seasonSeries", []) if isinstance(g, dict)]
@@ -1654,6 +1743,7 @@ class NhlEngine(QObject):
                 "teamSeasonStats": matchup.get("teamSeasonStats", {}),
                 "teamComparison": comparison or previous.get("teamComparison", []),
                 "awayLeaders": leaders_by_side["away"], "homeLeaders": leaders_by_side["home"],
+                "leadersContext": leaders_context,
                 "awayGoalie": probable_goalies["away"], "homeGoalie": probable_goalies["home"],
                 "matchStats": previous.get("matchStats", []) or [{
                     "key": "sog", "label": tr("Tirs au but"), "away": away.get("sog", 0), "home": home.get("sog", 0),

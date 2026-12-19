@@ -42,7 +42,10 @@ Item {
             return qsTr("FINAL") + (type === "OT" ? "/" + qsTr("PROL.") : type === "SO" ? "/" + qsTr("TB", "tirs de barrage") : "")
         }
         if (isLive) {
-            if (d.intermission) return qsTr("ENTRACTE") + " · " + (d.periodLabel || "") + (d.clock ? " · " + d.clock : "")
+            if (d.intermission) {
+                const left = Theme.countdown(d.intermissionEnd)
+                return qsTr("ENTRACTE") + " · " + (d.periodLabel || "") + (left ? " · " + left : "")
+            }
             return (d.periodLabel ? (d.periodType === "REG" && d.periodTitle ? String(d.periodTitle).toUpperCase() : d.periodLabel) : qsTr("EN DIRECT")) + (d.clock && d.periodType !== "SO" ? " · " + d.clock : "")
         }
         if (state_ === "PPD") return qsTr("REPORTÉ")
@@ -657,7 +660,15 @@ Item {
                             awayColor: center.awayColor; homeColor: center.homeColor
                         }
                     }
-                    SectionTitle { text: qsTr("JOUEURS À SURVEILLER"); visible: (center.d.awayLeaders || []).length + (center.d.homeLeaders || []).length > 0 }
+                    SectionTitle {
+                        text: qsTr("JOUEURS À SURVEILLER")
+                        // The NHL gives the period the stats cover, e.g. "last_5_games".
+                        detail: {
+                            const match = /^last_(\d+)_games$/.exec(String(center.d.leadersContext || ""))
+                            if (match) return qsTr("%1 derniers matchs").arg(match[1])
+                            return center.d.leadersContext === "season" ? qsTr("Saison") : ""
+                        }
+                        visible: (center.d.awayLeaders || []).length + (center.d.homeLeaders || []).length > 0 }
                     Repeater {
                         model: [{key: "points", label: qsTr("POINTS")}, {key: "goals", label: qsTr("BUTS")}, {key: "assists", label: qsTr("AIDES")}]
                         delegate: RowLayout {

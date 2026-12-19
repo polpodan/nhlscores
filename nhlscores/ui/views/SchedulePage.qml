@@ -88,25 +88,32 @@ Item {
             Text { anchors.centerIn:parent; visible:page.rows().length===0; text:engine.loading?qsTr("Chargement du calendrier…"):qsTr("Aucun match à afficher"); color:Theme.textMuted; font.pixelSize: Theme.px(10) }
             ScrollBar.vertical:ScrollBar { policy:ScrollBar.AsNeeded }
         }
-        ListView {
-            visible:page.showStats; Layout.fillWidth:true; Layout.fillHeight:true; clip:true; spacing:3
-            model:engine.teamSeasonSkaters.length + engine.teamSeasonGoalies.length + (engine.teamSeasonGoalies.length ? 1 : 0)
-            delegate:Rectangle {
-                required property int index
-                readonly property int skaterCount:engine.teamSeasonSkaters.length
-                readonly property bool separator:index===skaterCount && engine.teamSeasonGoalies.length>0
-                readonly property bool goalie:index>skaterCount
-                readonly property var item: separator ? null : goalie ? engine.teamSeasonGoalies[index-skaterCount-1] : engine.teamSeasonSkaters[index]
-                width:ListView.view.width; height:separator?28:38; radius:8; color:separator?"transparent":Theme.surface
-                Text { anchors.centerIn:parent; visible:parent.separator; text:qsTr("GARDIENS"); color:Theme.textMuted; font.pixelSize: Theme.px(9); font.bold:true }
-                RowLayout { anchors.fill:parent; anchors.leftMargin:10; anchors.rightMargin:10; visible:!parent.separator
-                    Text { text:parent.parent.item ? parent.parent.item.name : ""; color:Theme.text; font.pixelSize: Theme.px(9); Layout.fillWidth:true; elide:Text.ElideRight }
-                    Text { text:parent.parent.goalie ? qsTr("%1 PJ · %2 V · %3 D · %4 MOY · %5").arg(parent.parent.item.games).arg(parent.parent.item.wins).arg(parent.parent.item.losses).arg(Number(parent.parent.item.gaa).toFixed(2)).arg(Number(parent.parent.item.savePct).toFixed(3)) : parent.parent.item.position + " · " + qsTr("%1 PJ · %2 B · %3 A · %4 PTS").arg(parent.parent.item.games).arg(parent.parent.item.goals).arg(parent.parent.item.assists).arg(parent.parent.item.points) + " · " + parent.parent.item.plusMinus + " +/-"; color:Theme.text; font.pixelSize: Theme.px(8) }
+        Flickable {
+            id: statsFlick
+            visible: page.showStats; Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+            contentWidth: width; contentHeight: statsColumn.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            ColumnLayout {
+                id: statsColumn
+                width: statsFlick.width; spacing: 6
+                SectionTitle { text: qsTr("PATINEURS"); visible: engine.teamSeasonSkaters.length > 0 }
+                PlayerStatsTable {
+                    Layout.fillWidth: true; Layout.preferredHeight: implicitHeight
+                    visible: engine.teamSeasonSkaters.length > 0
+                    rows: engine.teamSeasonSkaters
+                    onPlayerSelected: playerId => page.playerSelected(playerId)
                 }
-                TapHandler { enabled:parent.item && parent.item.id>0; onTapped:page.playerSelected(parent.item.id) }
+                SectionTitle { text: qsTr("GARDIENS"); visible: engine.teamSeasonGoalies.length > 0 }
+                PlayerStatsTable {
+                    Layout.fillWidth: true; Layout.preferredHeight: implicitHeight
+                    visible: engine.teamSeasonGoalies.length > 0
+                    goalies: true
+                    rows: engine.teamSeasonGoalies
+                    onPlayerSelected: playerId => page.playerSelected(playerId)
+                }
             }
             Text { anchors.centerIn:parent; visible:engine.teamSeasonSkaters.length===0 && engine.teamSeasonGoalies.length===0; text:qsTr("Aucune statistique pour cette saison"); color:Theme.textMuted; font.pixelSize: Theme.px(10) }
-            ScrollBar.vertical:ScrollBar { policy:ScrollBar.AsNeeded }
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
         }
     }
     Component.onCompleted: engine.openTeam(engine.selectedTeam)

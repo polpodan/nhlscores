@@ -49,6 +49,8 @@ Item {
         return [{label: qsTr("PJ"), value: p[key("games")]}, {label: qsTr("B", "buts"), value: p[key("goals")]}, {label: qsTr("A", "aides"), value: p[key("assists")]},
                 {label: qsTr("PTS"), value: p[key("points")]}, {label: "+/-", value: p[key("plusMinus")]}, {label: qsTr("PUN"), value: pim}]
     }
+    // Width of a stat column of the season history, shared by headings and rows.
+    function historyColumnWidth(index) { return px(goalie && index >= 3 ? 38 : 28) }
     function seasonRows() {
         return (p.seasonTotals || [])
             .filter(row => Number(row.gameTypeId || 2) === (playoffsSelected ? 3 : 2))
@@ -206,10 +208,12 @@ Item {
                         anchors.fill: parent; anchors.margins: 10
                         spacing: 0
                         Repeater {
+                            id: statsRepeater
                             model: card.featured()
                             delegate: ColumnLayout {
                                 required property var modelData
-                                Layout.fillWidth: true
+                                // Equal columns, whatever the width of the value.
+                                Layout.preferredWidth: statsRow.width / Math.max(1, statsRepeater.count)
                                 spacing: 1
                                 Text { Layout.alignment: Qt.AlignHCenter; text: modelData.value ?? "—"; color: Theme.text; font.pixelSize: card.px(20); font.weight: Font.Black; font.family: Theme.scoreFont }
                                 Text { Layout.alignment: Qt.AlignHCenter; text: modelData.label; color: Theme.textMuted; font.pixelSize: card.px(8); font.weight: Font.Black }
@@ -246,14 +250,20 @@ Item {
 
                 // Season history
                 SectionTitle { text: qsTr("HISTORIQUE PAR SAISON"); detail: card.playoffsSelected ? qsTr("SÉRIES") : qsTr("SAISON RÉGULIÈRE") }
-                RowLayout {
+                // Headings: same margins, spacing and column widths as the rows below.
+                Item {
                     Layout.fillWidth: true
-                    spacing: 2
-                    Text { text: qsTr("SAISON"); Layout.preferredWidth: card.px(54); color: Theme.textMuted; font.pixelSize: card.px(8); font.weight: Font.Black }
-                    Text { text: qsTr("ÉQUIPE"); Layout.fillWidth: true; color: Theme.textMuted; font.pixelSize: card.px(8); font.weight: Font.Black }
-                    Repeater {
-                        model: card.goalie ? [qsTr("PJ"), qsTr("V", "victoires"), qsTr("D", "défaites"), qsTr("MOY"), qsTr("%ARR")] : [qsTr("PJ"), qsTr("B", "buts"), qsTr("A", "aides"), qsTr("PTS"), "+/-"]
-                        delegate: Text { required property string modelData; text: modelData; color: Theme.textMuted; font.pixelSize: card.px(8); font.weight: Font.Black; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: card.px(modelData.length > 2 ? 38 : 28) }
+                    implicitHeight: historyHeader.implicitHeight
+                    RowLayout {
+                        id: historyHeader
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 2; anchors.rightMargin: 2
+                        spacing: 2
+                        Text { text: qsTr("SAISON"); Layout.preferredWidth: card.px(54); color: Theme.textMuted; font.pixelSize: card.px(8); font.weight: Font.Black }
+                        Text { text: qsTr("ÉQUIPE"); Layout.fillWidth: true; color: Theme.textMuted; font.pixelSize: card.px(8); font.weight: Font.Black }
+                        Repeater {
+                            model: card.goalie ? [qsTr("PJ"), qsTr("V", "victoires"), qsTr("D", "défaites"), qsTr("MOY"), qsTr("%ARR")] : [qsTr("PJ"), qsTr("B", "buts"), qsTr("A", "aides"), qsTr("PTS"), "+/-"]
+                            delegate: Text { required property string modelData; required property int index; text: modelData; color: Theme.textMuted; font.pixelSize: card.px(8); font.weight: Font.Black; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: card.historyColumnWidth(index) }
+                        }
                     }
                 }
                 Repeater {
@@ -273,7 +283,7 @@ Item {
                                 model: card.goalie
                                     ? [modelData.gamesPlayed ?? 0, modelData.wins ?? 0, modelData.losses ?? 0, Number(modelData.goalsAgainstAvg || modelData.goalsAgainstAverage || 0).toFixed(2), Number(modelData.savePctg || 0).toFixed(3)]
                                     : [modelData.gamesPlayed ?? 0, modelData.goals ?? 0, modelData.assists ?? 0, modelData.points ?? 0, modelData.plusMinus ?? ""]
-                                delegate: Text { required property var modelData; required property int index; text: String(modelData); color: Theme.textSecondary; font.pixelSize: card.px(9); font.family: Theme.scoreFont; font.weight: !card.goalie && index === 3 ? Font.Black : Font.Medium; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: card.px(card.goalie && index >= 3 ? 38 : 28) }
+                                delegate: Text { required property var modelData; required property int index; text: String(modelData); color: Theme.textSecondary; font.pixelSize: card.px(9); font.family: Theme.scoreFont; font.weight: !card.goalie && index === 3 ? Font.Black : Font.Medium; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: card.historyColumnWidth(index) }
                             }
                         }
                     }

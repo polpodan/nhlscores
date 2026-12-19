@@ -236,7 +236,11 @@ Window {
     function isFinal(state) { return ["FINAL", "OFF", "OVER", "OFFICIAL"].indexOf(String(state || "")) >= 0 }
     function statusOf(game, short) {
         if (game.live) {
-            if (game.intermission) return short ? qsTr("ENT.") : qsTr("ENTRACTE")
+            if (game.intermission) {
+                const left = Views.Theme.countdown(game.intermissionEnd)
+                if (short) return left || qsTr("ENT.")
+                return qsTr("ENTRACTE") + (left ? " " + left : "")
+            }
             const period = String(game.periodText || "")
             return short ? (period.split(" ")[0] || qsTr("DIRECT")) : (period || qsTr("EN DIRECT"))
         }

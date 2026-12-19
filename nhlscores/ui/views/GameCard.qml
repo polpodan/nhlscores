@@ -26,7 +26,11 @@ Rectangle {
 
     function statusLabel() {
         if (isFinal) return qsTr("FINAL") + (game.periodText ? "/" + game.periodText : "")
-        if (isLive) return game.intermission ? qsTr("ENTRACTE") : qsTr("EN DIRECT")
+        if (isLive) {
+            if (!game.intermission) return qsTr("EN DIRECT")
+            const left = Theme.countdown(game.intermissionEnd)
+            return qsTr("ENTRACTE") + (left ? " " + left : "")
+        }
         if (state_ === "PPD") return qsTr("REPORTÉ")
         return showUpcomingTime ? (timeText || qsTr("À VENIR")) : qsTr("À VENIR")
     }

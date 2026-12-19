@@ -190,61 +190,21 @@ Item {
                 }
             }
 
-            // Roster
-            SectionTitle { text: qsTr("EFFECTIF"); detail: qsTr("PJ   B   A   PTS") }
-            Repeater {
-                model: engine.teamSkaters
-                delegate: Rectangle {
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.px(30)
-                    color: skaterHover.hovered ? Theme.surfaceHover : (index % 2 ? Theme.surfaceAlt : Theme.surface)
-                    RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 8; spacing: 4
-                        Item {
-                            Layout.preferredWidth: Theme.px(24); Layout.preferredHeight: Theme.px(24)
-                            Rectangle { anchors.fill: parent; radius: width / 2; color: Theme.surfaceAlt }
-                            Image { anchors.fill: parent; source: modelData.headshot || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 64 }
-                        }
-                        Text { text: modelData.number ? "#" + modelData.number : ""; color: Theme.textMuted; font.pixelSize: Theme.px(9); Layout.preferredWidth: Theme.px(24) }
-                        Text { text: modelData.name; color: Theme.text; font.pixelSize: Theme.px(10); font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Text { text: modelData.position; color: Theme.textMuted; font.pixelSize: Theme.px(9); Layout.preferredWidth: Theme.px(14) }
-                        Repeater {
-                            model: [modelData.games, modelData.goals, modelData.assists, modelData.points]
-                            delegate: Text { required property var modelData; required property int index; text: String(modelData); color: index === 3 ? Theme.text : Theme.textSecondary; font.pixelSize: Theme.px(index === 3 ? 11 : 10); font.weight: index === 3 ? Font.Black : Font.Medium; font.family: Theme.scoreFont; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: Theme.px(index === 3 ? 30 : 24) }
-                        }
-                    }
-                    HoverHandler { id: skaterHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: if (modelData.id) page.playerSelected(modelData.id) }
-                }
+            // Roster, sortable by any column
+            SectionTitle { text: qsTr("EFFECTIF") }
+            PlayerStatsTable {
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                rows: engine.teamSkaters
+                onPlayerSelected: playerId => page.playerSelected(playerId)
             }
-            SectionTitle { text: qsTr("GARDIENS"); detail: qsTr("PJ   V   MOY   %ARR") }
-            Repeater {
-                model: engine.teamGoalies
-                delegate: Rectangle {
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.px(30)
-                    color: goalieHover.hovered ? Theme.surfaceHover : (index % 2 ? Theme.surfaceAlt : Theme.surface)
-                    RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 8; spacing: 4
-                        Item {
-                            Layout.preferredWidth: Theme.px(24); Layout.preferredHeight: Theme.px(24)
-                            Rectangle { anchors.fill: parent; radius: width / 2; color: Theme.surfaceAlt }
-                            Image { anchors.fill: parent; source: modelData.headshot || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 64 }
-                        }
-                        Text { text: modelData.number ? "#" + modelData.number : ""; color: Theme.textMuted; font.pixelSize: Theme.px(9); Layout.preferredWidth: Theme.px(24) }
-                        Text { text: modelData.name; color: Theme.text; font.pixelSize: Theme.px(10); font.weight: Font.Bold; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Repeater {
-                            model: [modelData.games, modelData.wins, Number(modelData.gaa || 0).toFixed(2), Number(modelData.savePct || 0).toFixed(3).replace(/^0/, "")]
-                            delegate: Text { required property var modelData; required property int index; text: String(modelData); color: index === 3 ? Theme.text : Theme.textSecondary; font.pixelSize: Theme.px(10); font.weight: index === 3 ? Font.Black : Font.Medium; font.family: Theme.scoreFont; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: Theme.px(index >= 2 ? 36 : 24) }
-                        }
-                    }
-                    HoverHandler { id: goalieHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: if (modelData.id) page.playerSelected(modelData.id) }
-                }
+            SectionTitle { text: qsTr("GARDIENS") }
+            PlayerStatsTable {
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                goalies: true
+                rows: engine.teamGoalies
+                onPlayerSelected: playerId => page.playerSelected(playerId)
             }
             Item { Layout.preferredHeight: 6 }
         }

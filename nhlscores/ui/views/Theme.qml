@@ -10,6 +10,20 @@ QtObject {
     property string scoreFont: ""
     property real scale: 1.0
 
+    // Wall clock shared by the countdowns (intermission), ticking every second.
+    property real now: Date.now()
+    property Timer clockTimer: Timer {
+        interval: 1000; running: true; repeat: true
+        onTriggered: theme.now = Date.now()
+    }
+    // "m:ss" left until endMs, "" when unknown or over.
+    function countdown(endMs) {
+        const left = Math.ceil((Number(endMs || 0) - now) / 1000)
+        if (!(left > 0)) return ""
+        const seconds = left % 60
+        return Math.floor(left / 60) + ":" + (seconds < 10 ? "0" : "") + seconds
+    }
+
     readonly property color header: "#000000"
     readonly property color headerText: "#ffffff"
     readonly property color headerMuted: "#9b9ba1"
