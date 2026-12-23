@@ -43,7 +43,7 @@ dark or light theme.
 - **Colours**: the colour of the game status (live, upcoming, final) is chosen from swatches.
 - Automatic refresh (faster during games), day change at midnight, and everything saved locally.
 
-The data comes from the public NHL APIs (`api-web.nhle.com`, `api.nhle.com/stats` and the NHL search
+The data comes from the public NHL APIs (`api-web.nhle.com`, `api.nhle.com/stats`, `records.nhl.com` and the NHL search
 service).
 
 ### Requirements
@@ -187,7 +187,7 @@ d’équipe en accent, thème sombre ou clair.
 - Actualisation automatique (plus rapide pendant les matchs), changement de jour à minuit, et tout est
   sauvegardé localement.
 
-Les données viennent des API publiques de la LNH (`api-web.nhle.com`, `api.nhle.com/stats` et le
+Les données viennent des API publiques de la LNH (`api-web.nhle.com`, `api.nhle.com/stats`, `records.nhl.com` et le
 service de recherche de la LNH).
 
 ### Prérequis

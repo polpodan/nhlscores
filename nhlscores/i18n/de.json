@@ -455,5 +455,7 @@
  "Style d’affichage": "Anzeigestil",
  "Original": "Original",
  "LNH": "NHL",
- "Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.": "Der gewählte Anzeigestil hat in der Leiste eigene Farben; diese gelten überall sonst."
+ "Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.": "Der gewählte Anzeigestil hat in der Leiste eigene Farben; diese gelten überall sonst.",
+ "Chargement des records…": "Rekorde werden geladen…",
+ "Les records n’ont pas pu être chargés. Réessaie plus tard.": "Die Rekorde konnten nicht geladen werden. Versuche es später erneut."
 }

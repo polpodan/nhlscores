@@ -455,5 +455,7 @@
  "Style d’affichage": "Display style",
  "Original": "Original",
  "LNH": "NHL",
- "Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.": "The chosen display style has its own colours in the bar; these apply elsewhere."
+ "Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.": "The chosen display style has its own colours in the bar; these apply elsewhere.",
+ "Chargement des records…": "Loading records…",
+ "Les records n’ont pas pu être chargés. Réessaie plus tard.": "The records could not be loaded. Try again later."
 }

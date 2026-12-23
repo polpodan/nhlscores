@@ -72,9 +72,13 @@ Item {
             }
             Text {
                 anchors.centerIn: parent
+                width: parent.width - 24
+                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                 visible: parent.count === 0
-                text: qsTr("Aucun record pour ces filtres.")
-                color: Theme.textMuted; font.pixelSize: Theme.px(10)
+                text: engine.franchiseLoading ? qsTr("Chargement des records…")
+                    : engine.franchiseError ? qsTr("Les records n’ont pas pu être chargés. Réessaie plus tard.")
+                    : qsTr("Aucun record pour ces filtres.")
+                color: engine.franchiseError ? Theme.loss : Theme.textMuted; font.pixelSize: Theme.px(10)
             }
         }
     }

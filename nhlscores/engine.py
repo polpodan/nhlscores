@@ -129,6 +129,7 @@ class NhlEngine(QObject):
             "teamSchedule": [], "teamSkaters": [], "teamGoalies": [],
             "teamScheduleFull": [],
             "calendarCounts": {}, "dayGames": [], "franchiseLeaders": [], "teamSummary": {},
+            "franchiseLoading": False, "franchiseError": False,
             "teamHeritage": {"foundingYear": 1917, "stanleyCups": 0},
             "teamSeasonSkaters": [], "teamSeasonGoalies": [], "teamSeasonCode": "",
         }
@@ -140,6 +141,7 @@ class NhlEngine(QObject):
         self._search_loading = False
         self._search_error = ""
         self._leader_generation = 0
+        self._franchise_generation = 0
         self._leaders_loading = False
         self._leaders_error = ""
         self._team_rosters: dict[str, dict[str, list[dict[str, Any]]]] = {}
@@ -330,6 +332,14 @@ class NhlEngine(QObject):
     @Property("QVariantList", notify=viewDataChanged)
     def franchiseLeaders(self) -> list[dict[str, Any]]:  # noqa: N802
         return self._views["franchiseLeaders"]
+
+    @Property(bool, notify=viewDataChanged)
+    def franchiseLoading(self) -> bool:  # noqa: N802
+        return self._views["franchiseLoading"]
+
+    @Property(bool, notify=viewDataChanged)
+    def franchiseError(self) -> bool:  # noqa: N802
+        return self._views["franchiseError"]
 
     @Property("QVariantMap", notify=viewDataChanged)
     def teamSummary(self) -> dict[str, Any]:  # noqa: N802
@@ -1100,21 +1110,27 @@ class NhlEngine(QObject):
 
     def _request_rookie_leaders(self, kind, category, season_id, season_type, position, cache_key, finish) -> None:
         field, direction = self._ROOKIE_FIELDS[category]
-        conditions = [f"seasonId={season_id}", f"gameTypeId={season_type}", "isRookie=1"]
+        # The stats service only accepts this exact shape: conditions in
+        # alphabetical order, quoted values, a season range and a sort ending on
+        # playerId. It refuses "not a defenseman" and a minimum of games, so
+        # those are applied below, on a longer list.
+        conditions = [f"gameTypeId={season_type}", 'isRookie="1"']
         if position == "D":
             conditions.append('positionCode="D"')
-        elif position == "F":
-            conditions.append('positionCode!="D"')
-        if category in {"goalsAgainstAverage", "savePctg"}:
-            # Averages need some games, or a single good outing wins.
-            conditions.append("gamesPlayed>=5")
-        sort = json.dumps([{"property": field, "direction": direction}, {"property": "playerId", "direction": "ASC"}])
+        conditions += [f"seasonId<={season_id}", f"seasonId>={season_id}"]
+        minimum_games = 5 if category in {"goalsAgainstAverage", "savePctg"} else 0
+        sort = json.dumps([{"property": field, "direction": direction}, {"property": "playerId", "direction": "ASC"}],
+                          separators=(",", ":"))
         url = (f"https://api.nhle.com/stats/rest/en/{kind}/summary?isAggregate=false&isGame=false"
-               f"&sort={quote(sort)}&start=0&limit={self._leaders_limit}&cayenneExp={quote(' and '.join(conditions))}")
+               f"&sort={quote(sort)}&start=0&limit=100&cayenneExp={quote(' and '.join(conditions))}")
 
         def done(data, error, stale):
             rows = []
             for row in (data or {}).get("data", []) or []:
+                if position == "F" and row.get("positionCode") == "D":
+                    continue
+                if int(row.get("gamesPlayed") or 0) < minimum_games:
+                    continue
                 player_id = row.get("playerId", 0)
                 teams = str(row.get("teamAbbrevs") or "").split(",")
                 rows.append({
@@ -1128,7 +1144,7 @@ class NhlEngine(QObject):
                     "number": "",
                     "category": category,
                 })
-            finish(rows, error, stale)
+            finish(rows[:self._leaders_limit], error, stale)
 
         self._request_json(url, cache_key + ":stats", 900, done)
 
@@ -1330,21 +1346,40 @@ class NhlEngine(QObject):
         if not fid:
             self._set_view("franchiseLeaders", [])
             return
-        endpoint = "goalie" if goalies else "skater"
-        filters = [f"franchiseId={fid}", f"gameTypeId={season_type}"]
+        # The stats service no longer answers all-time queries (HTTP 400); the
+        # NHL records site does, with a table for each kind of player.
+        filters = [f"franchiseId={fid}"]
+        if goalies:
+            table = "goalie-career-stats"
+            filters.append(f"gameTypeId={season_type}")
+        else:
+            table = "skater-career-scoring-" + ("playoffs" if season_type == 3 else "regular-season")
         if active_only:
-            filters.append("active=1")
+            filters.append("activePlayer=true")
         if position == "D":
             filters.append("positionCode='D'")
         elif position == "F":
             filters.append("positionCode in ('C','L','R')")
-        cayenne = quote(" and ".join(filters))
-        url = f"https://api.nhle.com/stats/rest/en/{endpoint}/summary?isAggregate=true&isGame=false&sort=%5B%7B%22property%22%3A%22{quote(category)}%22%2C%22direction%22%3A%22DESC%22%7D%5D&start=0&limit={max(1,min(limit,100))}&cayenneExp={cayenne}"
-        key = f"franchise:{team}:{endpoint}:{category}:{season_type}:{limit}:{active_only}:{position}"
+        url = (f"https://records.nhl.com/site/api/{table}?cayenneExp={quote(' and '.join(filters))}"
+               f"&sort={quote(category)}&dir=DESC&limit={max(1, min(limit, 100))}")
+        key = f"records:{team}:{table}:{category}:{season_type}:{limit}:{active_only}:{position}"
+        self._franchise_generation += 1
+        generation = self._franchise_generation
+        self._views["franchiseError"] = False
+        self._views["franchiseLoading"] = True
+        self._set_view("franchiseLeaders", [])
+
         def done(data, error, stale):
+            if generation != self._franchise_generation:
+                return
             rows = []
-            for row in (data or {}).get("data", []):
-                rows.append({"id": row.get("playerId", 0), "name": row.get("skaterFullName") or row.get("goalieFullName") or "", "position": row.get("positionCode", ""), "value": row.get(category, 0), "team": team, "active": bool(row.get("active", row.get("isActive", False)))})
+            for row in (data or {}).get("data") or []:
+                name = f"{row.get('firstName') or ''} {row.get('lastName') or ''}".strip()
+                rows.append({"id": row.get("playerId") or 0, "name": name, "position": row.get("positionCode") or "",
+                             "value": row.get(category) or 0, "team": team, "active": bool(row.get("activePlayer"))})
+            # An expired cache entry comes first (stale, no error), then the network reply.
+            self._views["franchiseLoading"] = bool(stale and not error)
+            self._views["franchiseError"] = bool(error)
             self._set_view("franchiseLeaders", rows)
             self._set_notice(tr("Records de franchise chargés depuis le cache") if stale else (tr("Records de franchise actualisés") if rows else str(error or tr("Aucun record disponible"))))
         self._request_json(url, key, 3600, done)
