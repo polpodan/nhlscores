@@ -28,7 +28,7 @@ dark or light theme.
   video), penalties, three stars, team stats, box scores, season series and a preview before the game.
 - **Goal alerts**: a sound per team, a desktop notification with logo and scorer, a “🚨 GOAL!” banner
   and a flashing card, for favourite teams or for every team.
-- **Standings**: league, wild card, divisions, conferences or a detailed view.
+- **Standings**: league, wild card, divisions or conferences, all with full statistics (goals, home, away, last 10, shootouts, streak); tap a column to sort.
 - **Stats and Records**: the same buttons on both tabs: season or playoffs, skaters or goalies,
   rookies or active players only, category and position.
 - **Playoffs**: official bracket by conference, or a projection from the current standings.
@@ -167,7 +167,7 @@ d’équipe en accent, thème sombre ou clair.
   de la saison et aperçu avant le match.
 - **Alertes de but** : son par équipe, notification du bureau avec logo et marqueur, bannière
   « 🚨 BUT! » et clignotement de la carte, pour les équipes favorites ou pour toutes les équipes.
-- **Classement** : ligue, quatrièmes places (wild card), divisions, conférences ou vue détaillée.
+- **Classement** : ligue, quatrièmes places (wild card), divisions ou conférences, toujours avec les statistiques complètes (buts, domicile, extérieur, 10 derniers, tirs de barrage, série) ; toucher une colonne pour trier.
 - **Stats et Records** : les mêmes boutons dans les deux onglets : saison ou séries, patineurs ou
   gardiens, recrues ou joueurs actifs seulement, catégorie et position.
 - **Séries éliminatoires** : tableau officiel par conférence, ou projection d’après le classement.

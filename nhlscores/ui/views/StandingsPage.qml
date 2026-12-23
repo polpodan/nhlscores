@@ -24,14 +24,25 @@ Item {
     function visibleRows() {
         const all = engine.standings.slice()
         const metric = row => {
-            if (sortKey === "shootouts") return Number(row.shootoutWins || 0) + Number(row.shootoutLosses || 0)
-            if (sortKey === "home") return Number(row.homeWins || 0) * 2 - Number(row.homeLosses || 0)
-            if (sortKey === "away") return Number(row.roadWins || 0) * 2 - Number(row.roadLosses || 0)
-            if (sortKey === "l10") return Number(row.l10Wins || 0) * 2 - Number(row.l10Losses || 0)
-            if (sortKey === "streak") return Number(String(row.streak || "").slice(1))
+            // Records rank by the points they are worth, shootouts by wins then
+            // fewest losses, streaks from the longest winning to the longest losing.
+            if (sortKey === "diff") return Number(row.goalFor || 0) - Number(row.goalAgainst || 0)
+            if (sortKey === "shootouts") return Number(row.shootoutWins || 0) * 100 - Number(row.shootoutLosses || 0)
+            if (sortKey === "home") return Number(row.homeWins || 0) * 2 + Number(row.homeOtLosses || 0)
+            if (sortKey === "away") return Number(row.roadWins || 0) * 2 + Number(row.roadOtLosses || 0)
+            if (sortKey === "l10") return Number(row.l10Wins || 0) * 2 + Number(row.l10OtLosses || 0)
+            if (sortKey === "streak") {
+                const streak = String(row.streak || "")
+                return Number(streak.replace(/\D/g, "")) * (streak.startsWith("W") ? 1 : -1)
+            }
             return Number(row[sortKey] || 0)
         }
         const byPoints = (a, b) => page.compareTeams(a, b)
+        const bySort = (a, b) => {
+            const delta = metric(a) - metric(b)
+            if (delta) return delta * (sortAscending ? 1 : -1)
+            return page.compareTeams(a, b)
+        }
         const teamItem = row => Object.assign({}, row, {rowType: "team"})
         const headerItem = (rowType, label) => ({rowType, label})
         if (scope === "wildcard") {
@@ -58,7 +69,7 @@ Item {
         if (scope === "division") {
             const result = []
             for (const divisionName of ["Atlantic", "Metropolitan", "Central", "Pacific"]) {
-                const divisionRows = all.filter(row => row.division === divisionName).sort(byPoints)
+                const divisionRows = all.filter(row => row.division === divisionName).sort(bySort)
                 result.push(headerItem("division", ({Atlantic: qsTr("ATLANTIQUE"), Metropolitan: qsTr("MÉTROPOLITAINE"), Central: qsTr("CENTRALE"), Pacific: qsTr("PACIFIQUE")})[divisionName] || divisionName.toUpperCase()))
                 result.push(...divisionRows.map(teamItem))
             }
@@ -67,69 +78,110 @@ Item {
         let rows = all
         if (scope === "eastern" || scope === "western")
             rows = rows.filter(row => String(row.conference).toLowerCase().indexOf(scope) >= 0)
-        rows = rows.slice().sort((a,b) => {
-            const delta = metric(a) - metric(b)
-            if (delta) return delta * (sortAscending ? 1 : -1)
-            return page.compareTeams(a, b)
-        })
+        rows = rows.slice().sort(bySort)
         return rows.map(teamItem)
     }
 
     Component.onCompleted: engine.loadStandings()
 
-    readonly property var columns: scope === "league"
-        ? [{label: qsTr("PJ"), key: "games"}, {label: qsTr("V", "victoires"), key: "wins"}, {label: qsTr("D", "défaites"), key: "losses"}, {label: qsTr("DP", "défaites en prolongation"), key: "ot"}, {label: qsTr("PTS"), key: "points"}, {label: qsTr("BP", "buts pour"), key: "goalFor"}, {label: qsTr("BC", "buts contre"), key: "goalAgainst"}]
-        : [{label: qsTr("PJ"), key: "games"}, {label: qsTr("V", "victoires"), key: "wins"}, {label: qsTr("D", "défaites"), key: "losses"}, {label: qsTr("DP", "défaites en prolongation"), key: "ot"}, {label: qsTr("PTS"), key: "points"}, {label: qsTr("DIFF"), key: "diff"}]
-    function cell(row, key) {
-        if (key === "diff") { const d = Number(row.goalFor || 0) - Number(row.goalAgainst || 0); return (d > 0 ? "+" : "") + d }
-        return String(row[key] ?? 0)
+    // Every view shows the same columns. low: lower is better, so the first tap
+    // sorts upward · fields: a won-lost record made of several fields of the row.
+    readonly property var columns: [
+        {key: "games", label: qsTr("PJ"), tip: qsTr("Matchs joués"), width: 26},
+        {key: "wins", label: qsTr("V", "victoires"), tip: qsTr("Victoires"), width: 26},
+        {key: "losses", label: qsTr("D", "défaites"), tip: qsTr("Défaites"), width: 26, low: true},
+        {key: "ot", label: qsTr("DP", "défaites en prolongation"), tip: qsTr("Défaites en prolongation ou en tirs de barrage"), width: 28, low: true},
+        {key: "points", label: qsTr("PTS"), tip: qsTr("Points"), width: 30, strong: true},
+        {key: "goalFor", label: qsTr("BP", "buts pour"), tip: qsTr("Buts pour"), width: 30},
+        {key: "goalAgainst", label: qsTr("BC", "buts contre"), tip: qsTr("Buts contre"), width: 30, low: true},
+        {key: "diff", label: qsTr("DIFF"), tip: qsTr("Différence de buts"), width: 36},
+        {key: "home", label: qsTr("DOM"), tip: qsTr("Domicile"), width: 48, fields: ["homeWins", "homeLosses", "homeOtLosses"]},
+        {key: "away", label: qsTr("EXT"), tip: qsTr("Extérieur"), width: 48, fields: ["roadWins", "roadLosses", "roadOtLosses"]},
+        {key: "l10", label: qsTr("10 DER."), tip: qsTr("10 derniers"), width: 44, fields: ["l10Wins", "l10Losses", "l10OtLosses"]},
+        {key: "shootouts", label: qsTr("TB", "tirs de barrage"), tip: qsTr("Tirs de barrage"), width: 34, fields: ["shootoutWins", "shootoutLosses"]},
+        {key: "streak", label: qsTr("SÉQ."), tip: qsTr("Série"), width: 38}
+    ]
+    readonly property int columnGap: Theme.px(4)
+    readonly property real statsWidth: {
+        let total = 8
+        for (const column of columns) total += Theme.px(column.width) + columnGap
+        return total
+    }
+    // The team column takes the room left; below its minimum, the statistics
+    // scroll sideways instead.
+    readonly property real teamWidth: Math.max(Math.min(Theme.px(172), width * 0.42), width - statsWidth)
+
+    function cell(row, column) {
+        if (column.fields) return column.fields.map(field => Number(row[field] || 0)).join("-")
+        if (column.key === "diff") { const d = Number(row.goalFor || 0) - Number(row.goalAgainst || 0); return (d > 0 ? "+" : "") + d }
+        if (column.key === "streak") return String(row.streak || "—")
+        return String(row[column.key] ?? 0)
+    }
+    function sortBy(column) {
+        // The wild card view only makes sense in the official order.
+        if (scope === "wildcard") scope = "all"
+        else if (sortKey === column.key) { sortAscending = !sortAscending; return }
+        sortKey = column.key
+        sortAscending = !!column.low
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 8
 
-        RowLayout {
-            Layout.fillWidth: true
-            Text { text: qsTr("CLASSEMENT"); color: Theme.text; font.pixelSize: Theme.px(16); font.weight: Font.Black; Layout.fillWidth: true }
-            ComboBox {
-                visible: page.scope === "league"
-                model: [{label:qsTr("Points"),value:"points"},{label:qsTr("Buts pour"),value:"goalFor"},{label:qsTr("Buts contre"),value:"goalAgainst"},{label:qsTr("Domicile"),value:"home"},{label:qsTr("Extérieur"),value:"away"},{label:qsTr("10 derniers"),value:"l10"},{label:qsTr("Tirs de barrage"),value:"shootouts"},{label:qsTr("Série"),value:"streak"}]
-                textRole: "label"; currentIndex: { for (let i = 0; i < model.length; ++i) if (model[i].value === page.sortKey) return i; return 0 }
-                onActivated: { page.sortKey = model[currentIndex].value; page.sortAscending = false }
-            }
-        }
+        Text { text: qsTr("CLASSEMENT"); color: Theme.text; font.pixelSize: Theme.px(16); font.weight: Font.Black; Layout.fillWidth: true }
         Flow {
             Layout.fillWidth: true
             spacing: 6
             Repeater {
-                model: [{label:qsTr("Ligue"),value:"all"},{label:qsTr("Wild Card"),value:"wildcard"},{label:qsTr("Divisions"),value:"division"},{label:qsTr("Est"),value:"eastern"},{label:qsTr("Ouest"),value:"western"},{label:qsTr("Détaillé"),value:"league"}]
+                model: [{label:qsTr("Ligue"),value:"all"},{label:qsTr("Wild Card"),value:"wildcard"},{label:qsTr("Divisions"),value:"division"},{label:qsTr("Est"),value:"eastern"},{label:qsTr("Ouest"),value:"western"}]
                 delegate: Chip { required property var modelData; text: modelData.label; checked: page.scope === modelData.value; onClicked: page.scope = modelData.value }
             }
         }
 
-        // Column headers
-        RowLayout {
+        // Column headers. This Flickable also drives the sideways scrolling of
+        // the rows below: they follow its contentX.
+        Item {
             Layout.fillWidth: true
-            Layout.leftMargin: 6; Layout.rightMargin: 8
-            spacing: 2
-            Text { text: qsTr("ÉQUIPE"); color: Theme.textMuted; font.pixelSize: Theme.px(8); font.weight: Font.Black; Layout.fillWidth: true }
-            Repeater {
-                model: page.columns
-                delegate: Text {
-                    required property var modelData
-                    readonly property bool sorted: page.sortKey === modelData.key && (page.scope === "league" || page.scope === "all")
-                    text: modelData.label + (sorted ? (page.sortAscending ? " ▲" : " ▼") : "")
-                    color: sorted || modelData.key === "points" ? Theme.text : Theme.textMuted
-                    font.pixelSize: Theme.px(8); font.weight: Font.Black
-                    horizontalAlignment: Text.AlignRight
-                    Layout.preferredWidth: Theme.px(modelData.key === "diff" || modelData.key === "goalFor" || modelData.key === "goalAgainst" ? 34 : 26)
-                    TapHandler {
-                        onTapped: {
-                            if (modelData.key === "diff") return
-                            if (page.scope !== "league" && page.scope !== "all") page.scope = "all"
-                            if (page.sortKey === modelData.key) page.sortAscending = !page.sortAscending
-                            else { page.sortKey = modelData.key; page.sortAscending = false }
+            Layout.preferredHeight: Theme.px(24)
+            Text {
+                x: 6; height: statsFlick.headingHeight; verticalAlignment: Text.AlignVCenter
+                text: qsTr("ÉQUIPE"); color: Theme.textMuted; font.pixelSize: Theme.px(9); font.weight: Font.Black
+            }
+            Flickable {
+                id: statsFlick
+                readonly property int headingHeight: Theme.px(18)
+                readonly property bool overflows: contentWidth > width + 1
+                x: page.teamWidth; width: parent.width - x; height: parent.height
+                clip: true
+                interactive: false
+                contentWidth: Math.max(width, page.statsWidth)
+                contentHeight: height
+                boundsBehavior: Flickable.StopAtBounds
+                function scrollBy(delta) { contentX = Math.max(0, Math.min(contentWidth - width, contentX - delta)) }
+                onWidthChanged: scrollBy(0)
+                ScrollBar.horizontal: ScrollBar {
+                    height: Theme.px(4)
+                    policy: statsFlick.overflows ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                }
+                Row {
+                    spacing: page.columnGap
+                    Repeater {
+                        model: page.columns
+                        delegate: Text {
+                            id: heading
+                            required property var modelData
+                            readonly property bool sorted: page.scope !== "wildcard" && page.sortKey === modelData.key
+                            width: Theme.px(modelData.width); height: statsFlick.headingHeight
+                            text: (sorted ? (page.sortAscending ? "▴" : "▾") : "") + modelData.label
+                            color: sorted || modelData.strong ? Theme.text : Theme.textMuted
+                            font.pixelSize: Theme.px(9); font.weight: Font.Black
+                            horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
+                            HoverHandler { id: headingHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: page.sortBy(heading.modelData) }
+                            ToolTip.visible: headingHover.hovered
+                            ToolTip.text: modelData.tip
+                            ToolTip.delay: 500
                         }
                     }
                 }
@@ -151,7 +203,7 @@ Item {
                 readonly property string clinch: String(modelData.clinch || "")
                 width: ListView.view.width
                 height: rowType === "conference" ? Theme.px(30) : rowType === "division" || rowType === "wildcard" ? Theme.px(26)
-                      : rowType === "separator" ? 6 : page.scope === "league" ? Theme.px(50) : Theme.px(34)
+                      : rowType === "separator" ? 6 : Theme.px(34)
                 color: rowType === "conference" ? Theme.accent
                      : rowType === "team" ? (rowMouse.containsMouse ? Theme.surfaceHover : (index % 2 ? Theme.surfaceAlt : Theme.surface))
                      : "transparent"
@@ -173,11 +225,9 @@ Item {
                 }
                 RowLayout {
                     visible: teamRow.rowType === "team"
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                    height: Theme.px(34)
-                    anchors.leftMargin: 6; anchors.rightMargin: 8
+                    x: 6; width: page.teamWidth - x - 4; height: parent.height
                     spacing: 2
-                    Text { text: teamRow.modelData.rank !== undefined && (page.scope === "all" || page.scope === "league") ? String(teamRow.index + 1) : ""; color: Theme.textMuted; font.pixelSize: Theme.px(9); font.weight: Font.Bold; Layout.preferredWidth: (page.scope === "all" || page.scope === "league") ? Theme.px(18) : 0 }
+                    Text { text: teamRow.modelData.rank !== undefined && page.scope === "all" ? String(teamRow.index + 1) : ""; color: Theme.textMuted; font.pixelSize: Theme.px(9); font.weight: Font.Bold; Layout.preferredWidth: page.scope === "all" ? Theme.px(18) : 0 }
                     TeamLogo { code: teamRow.modelData.code || ""; size: Theme.px(24); Layout.rightMargin: 6 }
                     Text {
                         Layout.fillWidth: true
@@ -186,32 +236,31 @@ Item {
                         font.pixelSize: Theme.px(11); font.weight: Font.Bold
                         elide: Text.ElideRight
                     }
-                    Repeater {
-                        model: page.columns
-                        delegate: Text {
-                            required property var modelData
-                            text: page.cell(teamRow.modelData, modelData.key)
-                            color: modelData.key === "points" ? Theme.text
-                                 : modelData.key === "diff" ? (text.startsWith("+") ? Theme.win : text.startsWith("-") ? Theme.loss : Theme.textSecondary)
-                                 : Theme.textSecondary
-                            font.pixelSize: Theme.px(modelData.key === "points" ? 12 : 10)
-                            font.weight: modelData.key === "points" ? Font.Black : Font.Medium
-                            font.family: Theme.scoreFont
-                            horizontalAlignment: Text.AlignRight
-                            Layout.preferredWidth: Theme.px(modelData.key === "diff" || modelData.key === "goalFor" || modelData.key === "goalAgainst" ? 34 : 26)
+                }
+                Item {
+                    visible: teamRow.rowType === "team"
+                    x: page.teamWidth; width: parent.width - x; height: parent.height
+                    clip: true
+                    Row {
+                        x: -statsFlick.contentX
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: page.columnGap
+                        Repeater {
+                            model: teamRow.rowType === "team" ? page.columns : []
+                            delegate: Text {
+                                required property var modelData
+                                readonly property bool sorted: page.scope !== "wildcard" && page.sortKey === modelData.key
+                                width: Theme.px(modelData.width)
+                                text: page.cell(teamRow.modelData, modelData)
+                                color: modelData.key === "diff" ? (text.startsWith("+") ? Theme.win : text.startsWith("-") ? Theme.loss : Theme.textSecondary)
+                                     : modelData.strong || sorted ? Theme.text : Theme.textSecondary
+                                font.pixelSize: Theme.px(modelData.strong ? 12 : 10)
+                                font.weight: modelData.strong ? Font.Black : sorted ? Font.Bold : Font.Medium
+                                font.family: Theme.scoreFont
+                                horizontalAlignment: Text.AlignRight
+                            }
                         }
                     }
-                }
-                Text {
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                    anchors.leftMargin: Theme.px(56); anchors.rightMargin: 8; anchors.bottomMargin: 4
-                    visible: page.scope === "league" && teamRow.rowType === "team"
-                    text: qsTr("DOM") + " " + (teamRow.modelData.homeWins || 0) + "-" + (teamRow.modelData.homeLosses || 0) + "-" + (teamRow.modelData.homeOtLosses || 0)
-                        + "   " + qsTr("EXT") + " " + (teamRow.modelData.roadWins || 0) + "-" + (teamRow.modelData.roadLosses || 0) + "-" + (teamRow.modelData.roadOtLosses || 0)
-                        + "   " + qsTr("10 DER.") + " " + (teamRow.modelData.l10Wins || 0) + "-" + (teamRow.modelData.l10Losses || 0) + "-" + (teamRow.modelData.l10OtLosses || 0)
-                        + "   " + qsTr("TB", "tirs de barrage") + " " + (teamRow.modelData.shootoutWins || 0) + "-" + (teamRow.modelData.shootoutLosses || 0)
-                        + "   " + qsTr("SÉQ.") + " " + (teamRow.modelData.streak || "—")
-                    color: Theme.textMuted; font.pixelSize: Theme.px(8); elide: Text.ElideRight
                 }
                 MouseArea { id: rowMouse; anchors.fill: parent; hoverEnabled: true; visible: teamRow.rowType === "team"; cursorShape: Qt.PointingHandCursor; onClicked: page.teamSelected(teamRow.modelData.code) }
             }
@@ -223,6 +272,22 @@ Item {
                 font.pixelSize: Theme.px(12)
             }
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+            // Sideways scrolling: horizontal wheel or touchpad, or Shift + wheel.
+            // The plain vertical wheel matches neither and scrolls the list.
+            Item {
+                anchors.fill: parent; z: 2
+                WheelHandler {
+                    orientation: Qt.Horizontal
+                    enabled: statsFlick.overflows
+                    onWheel: event => statsFlick.scrollBy(event.angleDelta.x)
+                }
+                WheelHandler {
+                    acceptedModifiers: Qt.ShiftModifier
+                    enabled: statsFlick.overflows
+                    onWheel: event => statsFlick.scrollBy(event.angleDelta.y)
+                }
+            }
         }
         Text {
             Layout.fillWidth: true
