@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// All-time franchise leaders, same look as the league leaders page.
+// All-time leaders of a franchise or of the whole league, same look as the league leaders page.
 Item {
     id: page
     required property var engine
@@ -12,12 +12,19 @@ Item {
     property bool activeOnly: false
     property string position: "all"
     property int seasonType: 2
+    property bool allTeams: false
+    readonly property var teamChoices: [{code: "NHL", name: qsTr("Toutes les équipes")}].concat(Array.from(engine.teams))
 
     readonly property var categories: goalies
         ? [{label: qsTr("Victoires"), value: "wins"}, {label: qsTr("Blanchissages"), value: "shutouts"}, {label: qsTr("Matchs"), value: "gamesPlayed"}]
         : [{label: qsTr("Points"), value: "points"}, {label: qsTr("Buts"), value: "goals"}, {label: qsTr("Aides"), value: "assists"}, {label: qsTr("Matchs"), value: "gamesPlayed"}]
 
-    function load() { engine.loadFranchiseLeaders(engine.selectedTeam, category, goalies, seasonType, engine.franchiseLeadersLimit, activeOnly, position) }
+    function load() { engine.loadFranchiseLeaders(allTeams ? "NHL" : engine.selectedTeam, category, goalies, seasonType, engine.franchiseLeadersLimit, activeOnly, position) }
+    // "PIT, WSH, NYR +6": a long career would push the name out.
+    function teamList(codes) {
+        const list = Array.from(codes || [])
+        return list.length > 4 ? list.slice(0, 3).join(", ") + " +" + (list.length - 3) : list.join(", ")
+    }
     Component.onCompleted: load()
 
     ColumnLayout {
@@ -27,13 +34,17 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            TeamLogo { code: engine.selectedTeam; size: Theme.px(28) }
-            Text { text: qsTr("RECORDS DE FRANCHISE"); color: Theme.text; font.pixelSize: Theme.px(16); font.weight: Font.Black; Layout.fillWidth: true; elide: Text.ElideRight }
+            TeamLogo { code: page.allTeams ? "NHL" : engine.selectedTeam; size: Theme.px(28) }
+            Text { text: page.allTeams ? qsTr("RECORDS DE LA LNH") : qsTr("RECORDS DE FRANCHISE"); color: Theme.text; font.pixelSize: Theme.px(16); font.weight: Font.Black; Layout.fillWidth: true; elide: Text.ElideRight }
             ComboBox {
                 Layout.preferredWidth: 170
-                model: engine.teams; textRole: "name"
-                currentIndex: { for (let i = 0; i < model.length; ++i) if (model[i].code === engine.selectedTeam) return i; return 0 }
-                onActivated: { engine.setTeam(model[currentIndex].code); page.load() }
+                model: page.teamChoices; textRole: "name"
+                currentIndex: { if (page.allTeams) return 0; for (let i = 1; i < model.length; ++i) if (model[i].code === engine.selectedTeam) return i; return 0 }
+                onActivated: index => {
+                    page.allTeams = index === 0
+                    if (index > 0) engine.setTeam(model[index].code)
+                    page.load()
+                }
             }
         }
         StatFilters {
@@ -66,7 +77,7 @@ Item {
                 rank: index + 1
                 name: modelData.name || ""
                 active: !!modelData.active
-                details: modelData.position || ""
+                details: [page.allTeams ? page.teamList(modelData.teams) : "", modelData.position || ""].filter(part => part).join(" · ")
                 value: String(modelData.value ?? "")
                 onClicked: if (modelData.id) page.playerSelected(Number(modelData.id))
             }

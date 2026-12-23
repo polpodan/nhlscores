@@ -1342,7 +1342,9 @@ class NhlEngine(QObject):
 
     @Slot(str, str, bool, int, int, bool, str)
     def loadFranchiseLeaders(self, team: str, category: str = "points", goalies: bool = False, season_type: int = 2, limit: int = 10, active_only: bool = False, position: str = "all") -> None:  # noqa: N802
-        fid = FRANCHISE_IDS.get(team.upper())
+        # "NHL": career totals with every team, kept by the records site in
+        # rows without a franchise.
+        fid = "null" if team.upper() == "NHL" else FRANCHISE_IDS.get(team.upper())
         if not fid:
             self._set_view("franchiseLeaders", [])
             return
@@ -1376,7 +1378,9 @@ class NhlEngine(QObject):
             for row in (data or {}).get("data") or []:
                 name = f"{row.get('firstName') or ''} {row.get('lastName') or ''}".strip()
                 rows.append({"id": row.get("playerId") or 0, "name": name, "position": row.get("positionCode") or "",
-                             "value": row.get(category) or 0, "team": team, "active": bool(row.get("activePlayer"))})
+                             "value": row.get(category) or 0, "team": team,
+                             "teams": [code.strip() for code in str(row.get("teamAbbrevs") or "").split(",") if code.strip()],
+                             "active": bool(row.get("activePlayer"))})
             # An expired cache entry comes first (stale, no error), then the network reply.
             self._views["franchiseLoading"] = bool(stale and not error)
             self._views["franchiseError"] = bool(error)

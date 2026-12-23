@@ -33,7 +33,7 @@ dark or light theme.
   and a flashing card, for favourite teams or for every team.
 - **Standings**: league, wild card, divisions or conferences, all with full statistics (goals, home, away, last 10, shootouts, streak); tap a column to sort.
 - **Stats and Records**: the same buttons on both tabs: season or playoffs, skaters or goalies,
-  rookies or active players only, category and position.
+  rookies or active players only, category and position. Records cover one franchise or the whole NHL.
 - **Playoffs**: official bracket by conference, or a projection from the current standings.
 - **Teams**: team page, Stanley Cups, recent results, next game, roster, monthly schedule, full
   schedule, stats by season and franchise records.
@@ -175,7 +175,8 @@ d’équipe en accent, thème sombre ou clair.
   « 🚨 BUT! » et clignotement de la carte, pour les équipes favorites ou pour toutes les équipes.
 - **Classement** : ligue, quatrièmes places (wild card), divisions ou conférences, toujours avec les statistiques complètes (buts, domicile, extérieur, 10 derniers, tirs de barrage, série) ; toucher une colonne pour trier.
 - **Stats et Records** : les mêmes boutons dans les deux onglets : saison ou séries, patineurs ou
-  gardiens, recrues ou joueurs actifs seulement, catégorie et position.
+  gardiens, recrues ou joueurs actifs seulement, catégorie et position. Les records couvrent une
+  franchise ou toute la LNH.
 - **Séries éliminatoires** : tableau officiel par conférence, ou projection d’après le classement.
 - **Équipes** : fiche, coupes Stanley, derniers résultats, prochain match, effectif, calendrier
   mensuel, calendrier complet, statistiques par saison et records de franchise.
