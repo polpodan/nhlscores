@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from PySide6.QtCore import QByteArray, QAbstractListModel, QModelIndex, Qt
+from PySide6.QtCore import QByteArray, QAbstractListModel, QLocale, QModelIndex, Qt
 
 from .i18n import current as current_language, tr
 
@@ -34,6 +34,7 @@ ROLE_NAMES = (
     "gameState", "statusText", "periodText", "startTime", "venue", "gameUrl", "live",
     "localTime", "homeTime", "localDate", "homeDate", "gameType", "seriesText",
     "situationText", "intermission", "intermissionEnd", "lastScorer", "favorite",
+    "periodLabel", "periodNumber", "periodType", "clockText", "secondsLeft", "clockStopped", "networks",
 )
 
 
@@ -179,6 +180,20 @@ def intermission_end(clock: dict[str, Any]) -> float:
     return datetime.now(timezone.utc).timestamp() * 1000 + seconds * 1000
 
 
+def _networks(raw: dict[str, Any]) -> str:
+    """TV networks of a game: those of the user's country, or all of them when
+    the system region is neither Canada nor the United States."""
+    country = {QLocale.Country.Canada: "CA", QLocale.Country.UnitedStates: "US"}.get(QLocale.system().country())
+    names: list[str] = []
+    for item in raw.get("tvBroadcasts") or []:
+        if not isinstance(item, dict) or (country and item.get("countryCode") != country):
+            continue
+        name = str(item.get("network") or "")
+        if name and name not in names:
+            names.append(name)
+    return ", ".join(names)
+
+
 def normalize_game(raw: dict[str, Any]) -> dict[str, Any]:
     away = raw.get("awayTeam") or {}
     home = raw.get("homeTeam") or {}
@@ -269,4 +284,13 @@ def normalize_game(raw: dict[str, Any]) -> dict[str, Any]:
         "intermission": intermission,
         "intermissionEnd": intermission_end(clock) if intermission else 0.0,
         "lastScorer": _last_scorer(raw),
+        "periodLabel": period_label(period, period_type) if live else "",
+        "periodNumber": _period_number(period),
+        "periodType": period_type,
+        "clockText": str(clock.get("timeRemaining") or "") if live else "",
+        "secondsLeft": _period_number(clock.get("secondsRemaining")),
+        # Play is stopped (whistle, TV timeout…), not between two periods.
+        "clockStopped": bool(live and not intermission and period_type != "SO"
+                             and clock.get("running") is False and _period_number(clock.get("secondsRemaining")) > 0),
+        "networks": _networks(raw),
     }

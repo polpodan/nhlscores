@@ -451,5 +451,9 @@
  "GARDIEN": "GOALIE",
  "JOUEUR": "PLAYER",
  "Trier par nom": "Sort by name",
- "PATINEURS": "SKATERS"
+ "PATINEURS": "SKATERS",
+ "Style d’affichage": "Display style",
+ "Original": "Original",
+ "LNH": "NHL",
+ "Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.": "The chosen display style has its own colours in the bar; these apply elsewhere."
 }

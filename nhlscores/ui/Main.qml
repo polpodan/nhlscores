@@ -56,18 +56,20 @@ Window {
     readonly property bool narrow: !horizontal && thickness < 64         // logos stacked
     readonly property bool showCodes: horizontal || thickness >= 96
 
-    // Bar colours follow the theme: black bar in dark mode, white in light mode.
+    // Bar colours follow the theme and the look chosen in the settings.
     readonly property bool dark: Views.Theme.dark
-    readonly property color barBg: dark ? "#000000" : "#ffffff"
-    readonly property color barText: dark ? "#ffffff" : "#111114"
-    readonly property color barSecondary: dark ? "#d8d8dc" : "#3a3a40"
-    readonly property color barMuted: dark ? "#9a9aa2" : "#6b6b73"
-    readonly property color barHover: dark ? "#1c1c20" : "#ececef"
-    readonly property color barLine: dark ? "#2a2a2f" : "#dcdce0"
+    Views.BarStyle { id: barStyle; name: nhlEngine.ribbonStyle; dark: root.dark }
+    readonly property bool styled: barStyle.styled
+    readonly property color barBg: barStyle.colors.bg
+    readonly property color barText: barStyle.colors.text
+    readonly property color barSecondary: barStyle.colors.secondary
+    readonly property color barMuted: barStyle.colors.muted
+    readonly property color barHover: barStyle.colors.hover
+    readonly property color barLine: barStyle.colors.line
     readonly property color barFlash: dark ? "#3a2f10" : "#ffe9a8"
-    // Games with a favourite team: lighter in dark mode, darker in light mode.
-    readonly property color favoriteBg: dark ? "#24242a" : "#dedee3"
-    readonly property color favoriteHover: dark ? "#2e2e35" : "#d2d2d8"
+    // Games with a favourite team stand out from the others.
+    readonly property color favoriteBg: barStyle.colors.favorite
+    readonly property color favoriteHover: barStyle.colors.favoriteHover
     function gameBackground(game, hovered, flash) {
         if (flash) return barFlash
         if (game.favorite) return hovered ? favoriteHover : favoriteBg
@@ -75,7 +77,7 @@ Window {
     }
 
     // Scores of games in progress stand out from the team names.
-    readonly property color liveScoreColor: nhlEngine.liveColor
+    readonly property color liveScoreColor: styled ? barText : nhlEngine.liveColor
     property int blinkingGameId: 0
     property bool blinkOn: false
     readonly property real popupScale: nhlEngine.popupInfoScale / 85.0
@@ -228,8 +230,8 @@ Window {
     component BarButtons: Grid {
         columns: root.buttonsStacked ? 1 : 3
         spacing: 2
-        BarButton { glyph: "‹"; tip: qsTr("Jour précédent"); onClicked: nhlEngine.previousDay() }
-        BarButton { glyph: "›"; tip: qsTr("Jour suivant"); onClicked: nhlEngine.nextDay() }
+        BarButton { glyph: "‹"; glyphColor: barStyle.colors.arrow; tip: qsTr("Jour précédent"); onClicked: nhlEngine.previousDay() }
+        BarButton { glyph: "›"; glyphColor: barStyle.colors.arrow; tip: qsTr("Jour suivant"); onClicked: nhlEngine.nextDay() }
         BarButton { glyph: "☰"; tip: qsTr("Menu : classement, statistiques, équipes, réglages…"); onClicked: root.toggleMenu() }
     }
 
@@ -248,7 +250,12 @@ Window {
         if (!nhlEngine.showUpcomingTime) return short ? "—" : qsTr("À VENIR")
         return nhlEngine.dateMode === "home" ? game.homeTime : game.localTime
     }
+    // Whistle while the clock is stopped: original look here, NHL.com look in
+    // StyledGame and, for the thin bars, here too.
+    function whistleFor(game) { return !!game.clockStopped && (!styled || barStyle.name === "nhl") }
     function statusColor(game) {
+        // The other looks come with their own colours.
+        if (styled) return game.live ? barStyle.colors.live : isFinal(game.gameState) ? barSecondary : barMuted
         if (game.live) return nhlEngine.liveColor
         if (isFinal(game.gameState)) return nhlEngine.finalColor || barSecondary
         return nhlEngine.upcomingColor || barMuted
@@ -258,7 +265,7 @@ Window {
     Rectangle {
         id: bar
         anchors.fill: parent
-        radius: root.fullLength ? 0 : 8
+        radius: root.fullLength || root.styled ? 0 : 8
         color: root.barBg
         border.color: root.fullLength ? "transparent" : root.barLine
 
@@ -266,14 +273,17 @@ Window {
         RowLayout {
             visible: root.horizontal
             anchors.fill: parent
-            anchors.leftMargin: 8; anchors.rightMargin: 8
-            spacing: 6
+            // The styled blocks run up to the edges of the bar.
+            readonly property bool flush: root.styled && !root.singleLine
+            anchors.margins: flush && !root.fullLength ? 1 : 0
+            anchors.leftMargin: flush ? anchors.margins : 8; anchors.rightMargin: 8
+            spacing: flush ? 0 : 6
 
             // Date block: tap to come back to today.
             Item {
                 id: dateBlock
                 Layout.fillHeight: true
-                Layout.preferredWidth: root.singleLine ? dateLine.implicitWidth + logoSmall.width + 6 : 92
+                Layout.preferredWidth: root.singleLine ? dateLine.implicitWidth + logoSmall.width + 6 : styledDate.active ? styledDate.implicitWidth : 92
                 Row {
                     visible: root.singleLine
                     anchors.verticalCenter: parent.verticalCenter
@@ -288,8 +298,21 @@ Window {
                         font.pixelSize: Math.max(9, Math.min(13, root.thickness * 0.42)); font.weight: Font.Black
                     }
                 }
+                Loader {
+                    id: styledDate
+                    anchors.fill: parent
+                    active: root.styled && !root.singleLine
+                    sourceComponent: Views.StyledDate {
+                        look: barStyle
+                        day: new Date(nhlEngine.selectedDate + "T12:00:00")
+                        note: nhlEngine.offline ? qsTr("HORS LIGNE")
+                        : nhlEngine.liveCount ? qsTr("%1 EN DIRECT").arg(nhlEngine.liveCount)
+                        : (nhlEngine.gameCount === 1 ? qsTr("%1 MATCH") : qsTr("%1 MATCHS")).arg(nhlEngine.gameCount)
+                        noteColor: nhlEngine.offline ? Views.Theme.warning : barStyle.name === "rds" ? "#c9cbcf" : nhlEngine.liveCount ? Views.Theme.live : root.barMuted
+                    }
+                }
                 ColumnLayout {
-                    visible: !root.singleLine
+                    visible: !root.singleLine && !root.styled
                     anchors.centerIn: parent
                     spacing: 0
                     Views.TeamLogo { Layout.alignment: Qt.AlignHCenter; code: "NHL"; onDark: root.dark; size: Math.min(34, root.thickness * 0.38) }
@@ -325,9 +348,21 @@ Window {
                     readonly property bool flash: Number(model.gameId) === root.blinkingGameId && root.blinkOn
                     width: nhlEngine.ribbonGameWidth
                     height: hGames.height
+                    readonly property bool styledCell: root.styled && !root.singleLine
                     clip: true
                     color: root.gameBackground(model, hGameHover.hovered, flash)
-                    Rectangle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: parent.height * 0.6; width: 1; color: root.barLine }
+                    Loader {
+                        anchors.fill: parent
+                        active: hGame.styledCell
+                        sourceComponent: Views.StyledGame {
+                            game: hGame.model; look: barStyle
+                            finished: root.isFinal(hGame.model.gameState)
+                            statusLabel: root.statusOf(hGame.model, false)
+                            showLogos: nhlEngine.showLogos; showCodes: root.showCodes
+                            hovered: hGameHover.hovered; flash: hGame.flash; flashColor: root.barFlash
+                        }
+                    }
+                    Rectangle { visible: !hGame.styledCell; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; height: parent.height * 0.6; width: 1; color: root.barLine }
 
                     // One line: AWAY 2  HOME 3  status
                     Row {
@@ -359,12 +394,14 @@ Window {
                             text: root.statusOf(hGame.model, false)
                             color: root.statusColor(hGame.model)
                             font.pixelSize: Math.max(8, lineRow.font - 3); font.weight: Font.Black
+                            rightPadding: root.whistleFor(hGame.model) ? 18 : 0
+                            Views.Whistle { visible: root.whistleFor(hGame.model); size: 8; color: parent.color; x: parent.contentWidth + 4; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
 
                     // Two rows with a status line above.
                     ColumnLayout {
-                        visible: !root.singleLine
+                        visible: !root.singleLine && !hGame.styledCell
                         anchors.fill: parent
                         anchors.leftMargin: 10; anchors.rightMargin: 12; anchors.topMargin: 6; anchors.bottomMargin: 6
                         spacing: 1
@@ -373,6 +410,9 @@ Window {
                             text: root.statusOf(hGame.model, false)
                             color: root.statusColor(hGame.model)
                             font.pixelSize: 9; font.weight: Font.Black; elide: Text.ElideRight
+                            // Room kept for the whistle, so that it is never cut off.
+                            rightPadding: root.whistleFor(hGame.model) ? 20 : 0
+                            Views.Whistle { visible: root.whistleFor(hGame.model); size: 9; color: parent.color; x: parent.contentWidth + 5; anchors.verticalCenter: parent.verticalCenter }
                         }
                         Repeater {
                             model: [
@@ -390,6 +430,8 @@ Window {
                             }
                         }
                     }
+                    // Separator between the styled games (RDS spaces its cards instead).
+                    Rectangle { visible: hGame.styledCell && barStyle.name !== "rds"; anchors.right: parent.right; width: 1; height: parent.height; color: root.barLine }
                     HoverHandler { id: hGameHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { root.anchorOn(hGame); root.openGameDetail(Number(hGame.model.gameId)) } }
                 }
@@ -453,11 +495,24 @@ Window {
                     readonly property bool flash: Number(model.gameId) === root.blinkingGameId && root.blinkOn
                     width: vGames.width
                     height: nhlEngine.ribbonGameHeight
+                    readonly property bool styledCell: root.styled && !root.narrow
                     clip: true
                     color: root.gameBackground(model, vGameHover.hovered, flash)
-                    Rectangle { anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width * 0.7; height: 1; color: root.barLine }
+                    Loader {
+                        anchors.fill: parent
+                        active: vGame.styledCell
+                        sourceComponent: Views.StyledGame {
+                            game: vGame.model; look: barStyle
+                            finished: root.isFinal(vGame.model.gameState)
+                            statusLabel: root.statusOf(vGame.model, false)
+                            showLogos: nhlEngine.showLogos; showCodes: root.showCodes
+                            hovered: vGameHover.hovered; flash: vGame.flash; flashColor: root.barFlash
+                        }
+                    }
+                    Rectangle { visible: !vGame.styledCell; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width * 0.7; height: 1; color: root.barLine }
                     ColumnLayout {
                         id: vColumn
+                        visible: !vGame.styledCell
                         anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: root.narrow ? 1 : 8; anchors.rightMargin: root.narrow ? 1 : 8
                         spacing: root.narrow ? 1 : 2
@@ -467,6 +522,8 @@ Window {
                             text: root.statusOf(vGame.model, root.narrow)
                             color: root.statusColor(vGame.model)
                             font.pixelSize: root.narrow ? 7 : 9; font.weight: Font.Black; elide: Text.ElideRight
+                            rightPadding: root.whistleFor(vGame.model) && !root.narrow ? 20 : 0
+                            Views.Whistle { visible: root.whistleFor(vGame.model); size: root.narrow ? 6 : 9; color: parent.color; x: root.narrow ? (parent.width + parent.contentWidth) / 2 + 2 : parent.contentWidth + 5; anchors.verticalCenter: parent.verticalCenter }
                         }
                         Repeater {
                             model: [
@@ -506,6 +563,7 @@ Window {
                             }
                         }
                     }
+                    Rectangle { visible: vGame.styledCell && barStyle.name !== "rds"; anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.barLine }
                     HoverHandler { id: vGameHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { root.anchorOn(vGame); root.openGameDetail(Number(vGame.model.gameId)) } }
                 }

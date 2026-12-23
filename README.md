@@ -20,6 +20,9 @@ dark or light theme.
   each game takes. The content adapts: one or two lines per game, or logos only in a narrow column.
   Favourite teams’ games come first each day, on a lighter background (darker in light mode).
   Only three buttons: ‹ and › change the day, ☰ opens the menu.
+- **Display styles**: the bar’s original look, or one inspired by RDS, NHL.com, ESPN or Sportsnet, each in
+  dark and light mode (Settings → Bar). The original and NHL.com styles show a whistle while play is
+  stopped.
 - **Information windows** open next to the bar: below, above, to the right or to the left of it,
   depending on its edge. Drag their free corner or edges to resize them; each one remembers its size.
 - **Reserve the bar’s space** (option): windows cannot cover the bar and maximized windows stop at
@@ -157,6 +160,9 @@ d’équipe en accent, thème sombre ou clair.
   une colonne étroite. Les matchs des équipes favorites passent en premier chaque jour, sur un fond
   plus clair (plus foncé en thème clair). Trois boutons seulement : ‹ et › changent de jour, ☰ ouvre le
   menu.
+- **Styles d’affichage** : l’apparence originale du bandeau, ou une inspirée de RDS, NHL.com, ESPN ou
+  Sportsnet, chacune en mode sombre et clair (Réglages → Bandeau). Les styles original et NHL.com
+  affichent un sifflet pendant les arrêts de jeu.
 - **Fenêtres d’information** : elles s’ouvrent à côté du bandeau, dessous, dessus, à droite ou à gauche
   selon son bord. On les redimensionne en tirant leur coin ou leurs bords libres ; chacune retient sa
   taille.

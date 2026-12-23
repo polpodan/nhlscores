@@ -45,6 +45,7 @@ from .models import (FINAL_STATES, LIVE_STATES, GameListModel, intermission_end,
 # or bottom edge, vertical on the left or right edge.
 RIBBON_EDGES = {"top", "bottom", "left", "right"}
 RIBBON_ALIGNMENTS = {"start", "center", "end"}
+RIBBON_STYLES = {"original", "rds", "nhl", "espn", "sportsnet"}  # palettes in BarStyle.qml
 RIBBON_LENGTH_RANGE = (30, 100)      # percent of the screen edge
 RIBBON_THICKNESS_RANGE = (24, 144)   # pixels
 RIBBON_GAME_WIDTH_RANGE = (80, 320)  # pixels per game, horizontal bar
@@ -2167,6 +2168,8 @@ class NhlEngine(QObject):
         self._ribbon_align = align if align in RIBBON_ALIGNMENTS else "center"
         self._ribbon_length = max(RIBBON_LENGTH_RANGE[0], min(RIBBON_LENGTH_RANGE[1], int(length)))
         self._ribbon_thickness = max(RIBBON_THICKNESS_RANGE[0], min(RIBBON_THICKNESS_RANGE[1], int(thickness)))
+        style = settings.value("ribbonStyle", "original", type=str)
+        self._ribbon_style = style if style in RIBBON_STYLES else "original"
         self._ribbon_reserve = settings.value("ribbonReserveSpace", False, type=bool)
         try:
             sizes = json.loads(settings.value("popupSizes", "{}", type=str) or "{}")
@@ -2288,6 +2291,18 @@ class NhlEngine(QObject):
             return
         self._ribbon_align = align
         self._store_ribbon("ribbonAlign", align)
+
+    @Property(str, notify=preferencesChanged)
+    def ribbonStyle(self) -> str:  # noqa: N802
+        """Look of the bar: "original" or a sports site it is inspired by."""
+        return self._ribbon_style
+
+    @Slot(str)
+    def setRibbonStyle(self, style: str) -> None:  # noqa: N802
+        if style not in RIBBON_STYLES or style == self._ribbon_style:
+            return
+        self._ribbon_style = style
+        self._store_ribbon("ribbonStyle", style)
 
     @Slot(int)
     def setRibbonLength(self, percent: int) -> None:  # noqa: N802

@@ -155,6 +155,20 @@ Item {
                         color: Theme.textMuted; font.pixelSize: Theme.px(9)
                     }
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text { text: qsTr("Style d’affichage"); color: Theme.text; font.pixelSize: Theme.px(10); Layout.preferredWidth: 130; wrapMode: Text.WordWrap }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: [{label: qsTr("Original"), value: "original"}, {label: "RDS", value: "rds"}, {label: "NHL.com", value: "nhl"},
+                                    {label: "ESPN", value: "espn"}, {label: "Sportsnet", value: "sportsnet"}]
+                            delegate: Chip { required property var modelData; text: modelData.label; checked: engine.ribbonStyle === modelData.value; onClicked: engine.setRibbonStyle(modelData.value) }
+                        }
+                    }
+                }
                 SettingRow {
                     label: qsTr("Type")
                     Chip { text: qsTr("Horizontal"); checked: page.horizontal; onClicked: engine.setRibbonOrientation("horizontal") }
@@ -305,6 +319,12 @@ Item {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
                     text: qsTr("Période et temps des matchs en cours, heure des matchs à venir et mention « FINAL », dans le bandeau et les calendriers.")
                     color: Theme.textMuted; font.pixelSize: Theme.px(9)
+                }
+                Text {
+                    visible: engine.ribbonStyle !== "original"
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    text: qsTr("Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.")
+                    color: Theme.warning; font.pixelSize: Theme.px(9)
                 }
                 ColorChoice {
                     label: qsTr("Matchs en direct"); sample: qsTr("2e pér. · 12:34")

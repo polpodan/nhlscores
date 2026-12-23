@@ -451,5 +451,9 @@
  "GARDIEN": "TORHÜTER",
  "JOUEUR": "SPIELER",
  "Trier par nom": "Nach Name sortieren",
- "PATINEURS": "FELDSPIELER"
+ "PATINEURS": "FELDSPIELER",
+ "Style d’affichage": "Anzeigestil",
+ "Original": "Original",
+ "LNH": "NHL",
+ "Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.": "Der gewählte Anzeigestil hat in der Leiste eigene Farben; diese gelten überall sonst."
 }

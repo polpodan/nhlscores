@@ -4,7 +4,7 @@
 #   makepkg -si
 
 pkgname=nhlscores
-pkgver=0.2.1
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="NHL scores in a bar on the edge of the screen (KDE Plasma, COSMIC, Wayland)"
 arch=('any')

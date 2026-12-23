@@ -20,3 +20,7 @@ TeamsPage 1.0 TeamsPage.qml
 LeaderRow 1.0 LeaderRow.qml
 StatFilters 1.0 StatFilters.qml
 PlayerStatsTable 1.0 PlayerStatsTable.qml
+BarStyle 1.0 BarStyle.qml
+StyledGame 1.0 StyledGame.qml
+StyledDate 1.0 StyledDate.qml
+Whistle 1.0 Whistle.qml

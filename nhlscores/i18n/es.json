@@ -451,5 +451,9 @@
  "GARDIEN": "PORTERO",
  "JOUEUR": "JUGADOR",
  "Trier par nom": "Ordenar por nombre",
- "PATINEURS": "JUGADORES"
+ "PATINEURS": "JUGADORES",
+ "Style d’affichage": "Estilo de visualización",
+ "Original": "Original",
+ "LNH": "NHL",
+ "Le style d’affichage choisi a ses propres couleurs dans le bandeau ; celles-ci s’appliquent ailleurs.": "El estilo de visualización elegido tiene sus propios colores en la barra; estos se aplican en el resto."
 }
